@@ -22,6 +22,7 @@ import net.openid.appauth.ResponseTypeValues;
 import net.openid.appauth.TokenRequest;
 import net.openid.appauth.TokenResponse;
 import net.openid.appauth.connectivity.ConnectionBuilder;
+import net.openid.appauth.browser.BrowserSelector;
 import net.openid.appauth.connectivity.DefaultConnectionBuilder;
 
 import org.json.JSONException;
@@ -30,6 +31,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
@@ -92,6 +94,7 @@ public class FlutterAppauthPlugin
   private boolean allowInsecureConnections;
   private AuthorizationService defaultAuthorizationService;
   private AuthorizationService insecureAuthorizationService;
+  private AuthorizationService preferredBrowserAuthorizationService;
 
   private void onAttachedToEngine(Context context, BinaryMessenger binaryMessenger) {
     this.applicationContext = context;
@@ -152,6 +155,14 @@ public class FlutterAppauthPlugin
     insecureAuthorizationService.dispose();
     defaultAuthorizationService = null;
     insecureAuthorizationService = null;
+    disposePreferredBrowserAuthorizationService();
+  }
+
+  private void disposePreferredBrowserAuthorizationService() {
+    if (preferredBrowserAuthorizationService != null) {
+      preferredBrowserAuthorizationService.dispose();
+      preferredBrowserAuthorizationService = null;
+    }
   }
 
   private void checkAndSetPendingOperation(String method, Result result) {
@@ -221,6 +232,8 @@ public class FlutterAppauthPlugin
         (Map<String, String>) arguments.get("additionalParameters");
     allowInsecureConnections = (boolean) arguments.get("allowInsecureConnections");
     final String responseMode = (String) arguments.get("responseMode");
+    final ArrayList<String> preferredBrowserPackages =
+        (ArrayList<String>) arguments.get("preferredBrowserPackages");
 
     return new AuthorizationTokenRequestParameters(
         clientId,
@@ -233,7 +246,8 @@ public class FlutterAppauthPlugin
         loginHint,
         nonce,
         promptValues,
-        responseMode);
+        responseMode,
+        preferredBrowserPackages);
   }
 
   @SuppressWarnings("unchecked")
@@ -294,6 +308,8 @@ public class FlutterAppauthPlugin
         (Map<String, String>) arguments.get("serviceConfiguration");
     final Map<String, String> additionalParameters =
         (Map<String, String>) arguments.get("additionalParameters");
+    final ArrayList<String> preferredBrowserPackages =
+        (ArrayList<String>) arguments.get("preferredBrowserPackages");
     return new EndSessionRequestParameters(
         idTokenHint,
         postLogoutRedirectUrl,
@@ -302,7 +318,8 @@ public class FlutterAppauthPlugin
         discoveryUrl,
         allowInsecureConnections,
         serviceConfigurationParameters,
-        additionalParameters);
+        additionalParameters,
+        preferredBrowserPackages);
   }
 
   private void handleAuthorizeMethodCall(
@@ -323,7 +340,8 @@ public class FlutterAppauthPlugin
           tokenRequestParameters.additionalParameters,
           exchangeCode,
           tokenRequestParameters.promptValues,
-          tokenRequestParameters.responseMode);
+          tokenRequestParameters.responseMode,
+          tokenRequestParameters.preferredBrowserPackages);
     } else {
       AuthorizationServiceConfiguration.RetrieveConfigurationCallback callback =
           new AuthorizationServiceConfiguration.RetrieveConfigurationCallback() {
@@ -342,7 +360,8 @@ public class FlutterAppauthPlugin
                     tokenRequestParameters.additionalParameters,
                     exchangeCode,
                     tokenRequestParameters.promptValues,
-                    tokenRequestParameters.responseMode);
+                    tokenRequestParameters.responseMode,
+                    tokenRequestParameters.preferredBrowserPackages);
               } else {
                 finishWithDiscoveryError(ex);
               }
@@ -415,7 +434,8 @@ public class FlutterAppauthPlugin
       Map<String, String> additionalParameters,
       boolean exchangeCode,
       ArrayList<String> promptValues,
-      String responseMode) {
+      String responseMode,
+      List<String> preferredBrowserPackages) {
     AuthorizationRequest.Builder authRequestBuilder =
         new AuthorizationRequest.Builder(
             serviceConfiguration, clientId, ResponseTypeValues.CODE, Uri.parse(redirectUrl));
@@ -461,7 +481,8 @@ public class FlutterAppauthPlugin
       authRequestBuilder.setAdditionalParameters(additionalParameters);
     }
 
-    AuthorizationService authorizationService = getAuthorizationService();
+    AuthorizationService authorizationService =
+        getBrowserAuthorizationService(preferredBrowserPackages);
 
     try {
       Intent authIntent =
@@ -580,7 +601,8 @@ public class FlutterAppauthPlugin
     }
 
     final EndSessionRequest endSessionRequest = endSessionRequestBuilder.build();
-    AuthorizationService authorizationService = getAuthorizationService();
+    AuthorizationService authorizationService =
+        getBrowserAuthorizationService(endSessionRequestParameters.preferredBrowserPackages);
     Intent endSessionIntent = authorizationService.getEndSessionRequestIntent(endSessionRequest);
 
     try {
@@ -597,6 +619,36 @@ public class FlutterAppauthPlugin
     AuthorizationService authorizationService =
         allowInsecureConnections ? insecureAuthorizationService : defaultAuthorizationService;
     return authorizationService;
+  }
+
+  /**
+   * Returns the service that builds the browser intent of an authorization or end session request.
+   * It is the usual service unless one of the preferred browser packages is an installed browser,
+   * in which case it is a service that uses only the preferred browsers. That one is kept until
+   * the next request needs one, because AppAuth keeps its Custom Tabs connection until it is
+   * disposed.
+   */
+  private AuthorizationService getBrowserAuthorizationService(
+      @Nullable List<String> preferredBrowserPackages) {
+    if (preferredBrowserPackages == null || preferredBrowserPackages.isEmpty()) {
+      return getAuthorizationService();
+    }
+    PreferredBrowserMatcher browserMatcher =
+        PreferredBrowserMatcher.createForInstalledBrowsers(
+            BrowserSelector.getAllBrowsers(applicationContext), preferredBrowserPackages);
+    if (browserMatcher == null) {
+      return getAuthorizationService();
+    }
+    disposePreferredBrowserAuthorizationService();
+    AppAuthConfiguration.Builder authConfigBuilder = new AppAuthConfiguration.Builder();
+    authConfigBuilder.setBrowserMatcher(browserMatcher);
+    if (allowInsecureConnections) {
+      authConfigBuilder.setConnectionBuilder(InsecureConnectionBuilder.INSTANCE);
+      authConfigBuilder.setSkipIssuerHttpsCheck(true);
+    }
+    preferredBrowserAuthorizationService =
+        new AuthorizationService(applicationContext, authConfigBuilder.build());
+    return preferredBrowserAuthorizationService;
   }
 
   private void finishWithTokenError(AuthorizationException ex) {
@@ -836,6 +888,7 @@ public class FlutterAppauthPlugin
     final boolean allowInsecureConnections;
     final Map<String, String> serviceConfigurationParameters;
     final Map<String, String> additionalParameters;
+    final List<String> preferredBrowserPackages;
 
     private EndSessionRequestParameters(
         String idTokenHint,
@@ -845,7 +898,8 @@ public class FlutterAppauthPlugin
         String discoveryUrl,
         boolean allowInsecureConnections,
         Map<String, String> serviceConfigurationParameters,
-        Map<String, String> additionalParameters) {
+        Map<String, String> additionalParameters,
+        List<String> preferredBrowserPackages) {
       this.idTokenHint = idTokenHint;
       this.postLogoutRedirectUrl = postLogoutRedirectUrl;
       this.state = state;
@@ -854,6 +908,7 @@ public class FlutterAppauthPlugin
       this.allowInsecureConnections = allowInsecureConnections;
       this.serviceConfigurationParameters = serviceConfigurationParameters;
       this.additionalParameters = additionalParameters;
+      this.preferredBrowserPackages = preferredBrowserPackages;
     }
   }
 
@@ -861,6 +916,7 @@ public class FlutterAppauthPlugin
     final String loginHint;
     final ArrayList<String> promptValues;
     final String responseMode;
+    final List<String> preferredBrowserPackages;
 
     private AuthorizationTokenRequestParameters(
         String clientId,
@@ -873,7 +929,8 @@ public class FlutterAppauthPlugin
         String loginHint,
         String nonce,
         ArrayList<String> promptValues,
-        String responseMode) {
+        String responseMode,
+        List<String> preferredBrowserPackages) {
       super(
           clientId,
           issuer,
@@ -890,6 +947,7 @@ public class FlutterAppauthPlugin
       this.loginHint = loginHint;
       this.promptValues = promptValues;
       this.responseMode = responseMode;
+      this.preferredBrowserPackages = preferredBrowserPackages;
     }
   }
 }

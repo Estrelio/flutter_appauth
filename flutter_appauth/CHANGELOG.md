@@ -1,3 +1,8 @@
+## 13.0.0 (Estrelio fork)
+
+* [Estrelio fork] [Android] Added support for the `preferredBrowserPackages` property of the `AuthorizationRequest`, `AuthorizationTokenRequest` and `EndSessionRequest` classes. When one of the packages is an installed browser, the request builds its browser intent with an `AuthorizationService` that matches only the preferred packages, and that service is disposed when the next such request starts or the plugin detaches from the engine. Without the property, or when none of the packages is installed, nothing changes. The package keeps `version: 13.0.0`.
+* [Estrelio fork] [Android] Added a JUnit test for the browser matching (`PreferredBrowserMatcherTest`), run with `./gradlew :flutter_appauth:testDebugUnitTest` from an app's `android/` directory.
+
 ## [13.0.0]
 
 * **Breaking change** updated minimum supported SDK version to Flutter 3.44.0/Dart 3.12.0
