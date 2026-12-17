@@ -42,6 +42,7 @@ void main() {
               ExternalUserAgent.asWebAuthenticationSession.index,
           'promptValues': null,
           'responseMode': null,
+          'preferredBrowserPackages': null,
           'nonce': null,
         })
       ],
@@ -76,6 +77,7 @@ void main() {
           'grantType': 'authorization_code',
           'codeVerifier': null,
           'responseMode': 'fragment',
+          'preferredBrowserPackages': null,
           'nonce': null,
         })
       ],
@@ -187,7 +189,35 @@ void main() {
         'discoveryUrl': 'someDiscoveryUrl',
         'serviceConfiguration': null,
         'externalUserAgent': ExternalUserAgent.asWebAuthenticationSession.index,
+        'preferredBrowserPackages': null,
       })
     ]);
+  });
+
+  group('preferredBrowserPackages', () {
+    const List<String> packages = <String>['com.huawei.browser'];
+
+    test('authorize sends the packages', () async {
+      await flutterAppAuth.authorize(AuthorizationRequest(
+          'someClientId', 'someRedirectUrl',
+          discoveryUrl: 'someDiscoveryUrl',
+          preferredBrowserPackages: packages));
+      expect(log.single.arguments['preferredBrowserPackages'], packages);
+    });
+
+    test('authorizeAndExchangeCode sends the packages', () async {
+      await flutterAppAuth.authorizeAndExchangeCode(AuthorizationTokenRequest(
+          'someClientId', 'someRedirectUrl',
+          discoveryUrl: 'someDiscoveryUrl',
+          preferredBrowserPackages: packages));
+      expect(log.single.arguments['preferredBrowserPackages'], packages);
+    });
+
+    test('endSession sends the packages', () async {
+      await flutterAppAuth.endSession(EndSessionRequest(
+          discoveryUrl: 'someDiscoveryUrl',
+          preferredBrowserPackages: packages));
+      expect(log.single.arguments['preferredBrowserPackages'], packages);
+    });
   });
 }

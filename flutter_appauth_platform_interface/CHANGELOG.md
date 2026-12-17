@@ -1,3 +1,7 @@
+## 13.0.0 (Estrelio fork)
+
+* [Estrelio fork] Added the `preferredBrowserPackages` property to the `AuthorizationRequest`, `AuthorizationTokenRequest` and `EndSessionRequest` classes. On Android, when one of the package names is an installed and enabled browser that can handle the request, AppAuth uses it; otherwise AppAuth's normal browser selection applies. It is ignored on iOS and macOS. The package keeps `version: 13.0.0`, so it satisfies `flutter_appauth`'s constraint.
+
 ## [13.0.0]
 
 * **Breaking change** updated minimum supported SDK version to Flutter 3.44.0/Dart 3.12.0

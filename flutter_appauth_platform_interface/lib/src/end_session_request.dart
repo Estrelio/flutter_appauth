@@ -10,6 +10,7 @@ class EndSessionRequest with AcceptedAuthorizationServiceConfigurationDetails {
     this.allowInsecureConnections = false,
     this.externalUserAgent = ExternalUserAgent.asWebAuthenticationSession,
     this.additionalParameters,
+    this.preferredBrowserPackages,
     String? issuer,
     String? discoveryUrl,
     AuthorizationServiceConfiguration? serviceConfiguration,
@@ -42,4 +43,12 @@ class EndSessionRequest with AcceptedAuthorizationServiceConfigurationDetails {
 
   /// Additional parameters to include in the request.
   final Map<String, String>? additionalParameters;
+
+  /// Android package names of the browsers to prefer for this request.
+  ///
+  /// On Android, when one of these packages is an installed and enabled browser
+  /// that can handle the request, AppAuth uses it. Otherwise AppAuth's normal
+  /// browser selection applies, so the request never fails because none of
+  /// the packages is installed. This property is ignored on iOS and macOS.
+  final List<String>? preferredBrowserPackages;
 }

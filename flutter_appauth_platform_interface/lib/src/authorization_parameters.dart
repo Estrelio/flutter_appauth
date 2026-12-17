@@ -14,4 +14,12 @@ mixin AuthorizationParameters {
 
   /// Specifies the response mode to use.
   String? responseMode;
+
+  /// Android package names of the browsers to prefer for this request.
+  ///
+  /// On Android, when one of these packages is an installed and enabled browser
+  /// that can handle the request, AppAuth uses it. Otherwise AppAuth's normal
+  /// browser selection applies, so the request never fails because none of
+  /// the packages is installed. This property is ignored on iOS and macOS.
+  List<String>? preferredBrowserPackages;
 }

@@ -34,6 +34,7 @@ extension EndSessionRequestMapper on EndSessionRequest {
       'discoveryUrl': discoveryUrl,
       'serviceConfiguration': serviceConfiguration?.toMap(),
       'externalUserAgent': externalUserAgent?.index,
+      'preferredBrowserPackages': preferredBrowserPackages,
     };
   }
 }
@@ -101,5 +102,7 @@ Map<String, Object?> _convertAuthorizationParametersToMap(
     'promptValues': authorizationParameters.promptValues,
     'externalUserAgent': authorizationParameters.externalUserAgent?.index,
     'responseMode': authorizationParameters.responseMode,
+    'preferredBrowserPackages':
+        authorizationParameters.preferredBrowserPackages,
   };
 }
